@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>قائمة مهام - نسخة متقدمة (All features)</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+:root{
+  --bg-1:#f5f7fb; --card:#fff; --muted:#7b8a95; --accent:#3498db; --success:#2ecc71; --danger:#e74c3c;
+}
+*{box-sizing:border-box}
+body{font-family:'Cairo',sans-serif;background:linear-gradient(135deg,#dbe9f2,#f7f9fb);min-height:100vh;padding:24px;display:flex;align-items:center;justify-content:center;color:#122;transition:background .4s}
+.container{width:980px;max-width:100%;display:grid;grid-template-columns:420px 1fr;gap:22px;background:var(--card);border-radius:16px;padding:20px;box-shadow:0 18px 40px rgba(2,25,40,.12)}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.title{display:flex;gap:12px;align-items:center}
+.title h1{font-size:20px;margin:0}
+.controls{display:flex;gap:8px;align-items:center}
+.btn{background:var(--accent);color:#fff;padding:8px 12px;border-radius:10px;border:none;cursor:pointer;font-weight:600}
+.btn.ghost{background:transparent;color:var(--muted);border:1px solid #e6eef7}
+.btn.warn{background:#f39c12}
+.small{padding:6px 8px;font-size:13px}
+
+/* left column */
+.left{padding:6px}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.8),#fff);border-radius:12px;padding:12px;margin-bottom:12px}
+.input-row{display:flex;gap:8px}
+.input-row input[type=text],.input-row select{flex:1;padding:10px;border-radius:10px;border:1px solid #e6eef7}
+.input-row input[type=date]{padding:8px;border-radius:8px;border:1px solid #e6eef7}
+.add-btn{background:var(--accent);color:#fff;padding:10px 14px;border-radius:10px;border:none;cursor:pointer}
+
+.category-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cat{padding:6px 10px;background:#f2f7fb;border-radius:999px;border:1px solid #e6eef7;cursor:pointer}
+.cat.active{background:var(--accent);color:#fff}
+
+.theme-list{display:flex;gap:6px;flex-wrap:wrap}
+.theme{padding:6px 10px;border-radius:8px;border:1px solid #eaeef3;cursor:pointer}
+.theme.active{box-shadow:0 6px 18px rgba(52,152,219,.12);border-color:var(--accent)}
+
+/* task list */
+.task-list{max-height:560px;overflow:auto;padding:6px}
+.task{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;margin-bottom:10px;background:#fbfdff;border-left:6px solid #d0dbe6;transition:transform .2s,opacity .25s}
+.task:hover{transform:translateY(-4px)}
+.task .left-side{display:flex;gap:10px;align-items:center;flex:1}
+.task .task-text{font-weight:600}
+.task .meta{font-size:13px;color:var(--muted);margin-top:6px}
+.task.done{opacity:.7;border-left-color:var(--success);background:#f0fff5}
+.task.due-soon{border-left-color:#f39c12;background:#fff7eb}
+.task.overdue{border-left-color:var(--danger);background:#fff3f3}
+.actions{display:flex;gap:8px}
+.action{padding:8px 10px;border-radius:8px;border:none;cursor:pointer}
+.action.edit{background:#f39c12;color:#fff}
+.action.del{background:var(--danger);color:#fff}
+.action.toggle{background:#ecf6f3}
+
+.stats-panel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chart-wrap{background:#fff;padding:12px;border-radius:12px}
+
+/* responsive */
+@media(max-width:920px){.container{grid-template-columns:1fr;}}
+
+/* animations */
+.pop{animation:pop .32s ease}
+@keyframes pop{0%{transform:scale(.92);opacity:.6}100%{transform:scale(1);opacity:1}}
+
+/* lock overlay */
+.lock-overlay{position:fixed;inset:0;background:rgba(3,6,10,.6);display:flex;align-items:center;justify-content:center;z-index:9999}
+.lock-box{background:#fff;padding:22px;border-radius:12px;text-align:center;min-width:320px}
+.lock-box input{width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef7;margin-top:10px}
+</style>
+</head>
+<body>
+
+<div class="container" id="app">
+  <div class="left">
+    <div class="panel">
+      <div class="header">
+        <div class="title"><i class="fa-solid fa-list-check fa-lg"></i><h1>قائمة المهام المتقدمة</h1></div>
+        <div class="controls">
+          <button class="btn small" id="backupBtn"><i class="fa-solid fa-download"></i> تصدير</button>
+          <button class="btn ghost small" id="importBtn"><i class="fa-solid fa-upload"></i> استيراد</button>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <input id="taskText" type="text" placeholder="اكتب مهمتك هنا..." />
+        <select id="categorySelect"></select>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input id="dueDate" type="date" />
+        <button class="add-btn" id="addTaskBtn">إضافة</button>
+      </div>
+
+      <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+        <div class="category-list" id="categories"></div>
+        <button class="btn ghost small" id="newCatBtn"><i class="fa-solid fa-plus"></i> فئة</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong>الثيمات</strong>
+        <div>
+          <button id="toggleSoundBtn" class="btn ghost small"><i class="fa-solid fa-bell"></i></button>
+        </div>
+      </div>
+      <div class="theme-list" id="themes">
+        <div class="theme" data-theme="default">Light</div>
+        <div class="theme" data-theme="dark">Dark</div>
+        <div class="theme" data-theme="red">Red</div>
+        <div class="theme" data-theme="green">Green</div>
+        <div class="theme" data-theme="blue">Blue</div>
+        <div class="theme" data-theme="candy">Candy</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong>النسخة الاحتياطية & القفل</strong>
+        <div>
+          <button id="setPassBtn" class="btn small ghost">قفل</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="autoBackupBtn" class="btn small ghost">نسخة تلقائية: <span id="autoBackupStatus">متوقف</span></button>
+        <button id="downloadBackup" class="btn small">حفظ ملف</button>
+      </div>
+      <div style="margin-top:8px;font-size:13px;color:var(--muted)">مزامنة سحابية: <button id="gdriveBtn" class="btn ghost small">Google Drive (اختياري)</button></div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="panel" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><strong id="counter">0 مهمة</strong><div style="font-size:13px;color:var(--muted)" id="progressText">0% منجز</div></div>
+        <div>
+          <button class="btn small" onclick="filterAll()">الكل</button>
+          <button class="btn ghost small" onclick="filterDone()">منجزة</button>
+          <button class="btn ghost small" onclick="filterTodo()">غير منجزة</button>
+        </div>
+      </div>
+      <div style="height:12px;background:#eef6fb;border-radius:10px;margin-top:12px;overflow:hidden">
+        <div id="progressBar" style="height:100%;width:0%;background:var(--success)"></div>
+      </div>
+    </div>
+
+    <div class="panel task-list" id="taskList"></div>
+
+    <div class="panel stats-panel">
+      <div class="chart-wrap">
+        <canvas id="pieChart" height="120"></canvas>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="barChart" height="120"></canvas>
+      </div>
+      <div class="chart-wrap" style="grid-column:span 2;margin-top:10px">
+        <strong>سجل الأنشطة</strong>
+        <div id="activityLog" style="max-height:120px;overflow:auto;margin-top:8px;font-size:13px;color:var(--muted)"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- lock overlay -->
+<div id="lockOverlay" class="lock-overlay" style="display:none">
+  <div class="lock-box">
+    <h3>أدخل كلمة المرور لفتح التطبيق</h3>
+    <input id="unlockPass" placeholder="كلمة المرور" type="password" />
+    <div style="display:flex;gap:8px;margin-top:12px;justify-content:center">
+      <button class="btn" id="unlockBtn">فتح</button>
+      <button class="btn ghost" id="logoutBtn">مسح بيانات القفل</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- App State ---------- */
+let tasks = []; // {id,text,done,category,due,created}
+let categories = ['عام','شغل','دراسة'];
+let settings = {theme:'default',sounds:true,autoBackup:false};
+let activity = [];
+
+/* ---------- Utilities ---------- */
+const uid = ()=> Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const el = id => document.getElementById(id);
+const saveAll = ()=>{
+  localStorage.setItem('todo_tasks', JSON.stringify(tasks));
+  localStorage.setItem('todo_cats', JSON.stringify(categories));
+  localStorage.setItem('todo_settings', JSON.stringify(settings));
+  localStorage.setItem('todo_activity', JSON.stringify(activity));
+  updateUI();
+}
+const nowISO = ()=> new Date().toISOString();
+
+/* ---------- Sounds using WebAudio ---------- */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function beep(type='short'){
+  if(!settings.sounds) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.connect(g); g.connect(audioCtx.destination);
+  if(type==='short'){ o.frequency.value=880; } else if(type==='done'){ o.frequency.value=660; } else if(type==='error'){ o.frequency.value=220; }
+  o.type='sine'; g.gain.value=0.05; o.start();
+  setTimeout(()=>{ o.stop(); }, type==='long'?500:120);
+}
+
+/* ---------- DOM helpers ---------- */
+function addActivity(text){ activity.unshift({t:nowISO(),text}); if(activity.length>200) activity.pop(); saveAll(); }
+
+/* ---------- Tasks CRUD ---------- */
+function createTaskObj(text,category,due){ return {id:uid(),text,done:false,category,due:due||null,created:nowISO()}; }
+function addTaskFromInput(){
+  const txt = el('taskText').value.trim(); if(!txt){ shake(el('taskText')); beep('error'); return; }
+  const cat = el('categorySelect').value || 'عام';
+  const due = el('dueDate').value || null;
+  const t = createTaskObj(txt,cat,due);
+  tasks.unshift(t);
+  addActivity('أُضيفت: '+txt);
+  saveAll(); el('taskText').value=''; el('dueDate').value=null; beep('short');
+  flashNewTask(t.id);
+}
+
+function editTask(id){ const t=tasks.find(x=>x.id===id); const n=prompt('تعديل المهمة',t.text); if(n){ t.text=n.trim(); addActivity('تعديل: '+t.text); saveAll(); }}
+function deleteTask(id){ if(!confirm('تأكيد الحذف؟')) return; const idx=tasks.findIndex(x=>x.id===id); if(idx>-1){ addActivity('حذف: '+tasks[idx].text); tasks.splice(idx,1); saveAll(); beep('error'); }}
+function toggleDone(id){ const t=tasks.find(x=>x.id===id); t.done=!t.done; addActivity((t.done? 'تم إنجاز: ':'تم إلغاء إنجاز: ')+t.text); saveAll(); beep('done'); }
+
+/* ---------- UI Render ---------- */
+function renderCategories(){ const cWrap = el('categories'); const cSel = el('categorySelect'); cWrap.innerHTML=''; cSel.innerHTML='';
+  categories.forEach(cat=>{
+    const b=document.createElement('button'); b.className='cat'; b.textContent=cat; b.onclick=()=>{ filterByCategory(cat); }; cWrap.appendChild(b);
+    const o=document.createElement('option'); o.value=cat; o.textContent=cat; cSel.appendChild(o);
+  });
+}
+
+function computeDueClass(due,done){ if(!due) return ''; const today = new Date(); const D = new Date(due+'T23:59:59'); const diff = (D - today)/(1000*60*60*24);
+  if(done) return 'done'; if(diff<0) return 'overdue'; if(diff<=2) return 'due-soon'; return '';
+}
+
+function renderTasks(filter='all'){ const list = el('taskList'); list.innerHTML=''; tasks.forEach(t=>{
+    const li = document.createElement('div'); li.className='task '+(t.done?'done ':' ')+computeDueClass(t.due,t.done);
+    li.id='task-'+t.id;
+    li.innerHTML = `
+      <div class="left-side">
+        <button class="action toggle" onclick="toggleDone('${t.id}')">${t.done?'<i class=\'fa-solid fa-check\'></i>':'<i class=\'fa-regular fa-square\'></i>'}</button>
+        <div style="flex:1">
+          <div class="task-text">${escapeHtml(t.text)}</div>
+          <div class="meta">${t.category} • ${t.due? 'موعد: '+t.due : ''} • أنشئت: ${new Date(t.created).toLocaleString()}</div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="action edit" onclick="editTask('${t.id}')"><i class="fa-solid fa-pen"></i></button>
+        <button class="action del" onclick="deleteTask('${t.id}')"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    `;
+    // filter logic
+    let show=true;
+    if(filter==='done') show = t.done;
+    if(filter==='todo') show = !t.done;
+    if(filter==='category' && window._filterCategory){ show = t.category === window._filterCategory; }
+    if(show) list.appendChild(li);
+  });
+}
+
+function updateStats(){ const total = tasks.length; const done = tasks.filter(t=>t.done).length; el('counter').textContent = `${total} مهمة`; el('progressText').textContent = `${Math.round((done/Math.max(1,total))*100)}% منجز`;
+  el('progressBar').style.width = total? (done/total*100)+'%' : '0%';
+  // pie data
+  const catCounts = {};
+  categories.forEach(c=>catCounts[c]=0);
+  tasks.forEach(t=>{ catCounts[t.category] = (catCounts[t.category]||0)+1; });
+  const pieLabels = Object.keys(catCounts); const pieValues = Object.values(catCounts);
+  if(window._pie) { window._pie.data.labels = pieLabels; window._pie.data.datasets[0].data = pieValues; window._pie.update(); }
+  // bar: completed per day (last 7 days)
+  const days = []; for(let i=6;i>=0;i--){ const d = new Date(); d.setDate(d.getDate()-i); days.push(d.toISOString().slice(0,10)); }
+  const completedCounts = days.map(day=> tasks.filter(t=> t.done && t.created.slice(0,10)===day).length );
+  if(window._bar){ window._bar.data.labels = days.map(d=> (new Date(d)).toLocaleDateString()); window._bar.data.datasets[0].data = completedCounts; window._bar.update(); }
+}
+
+function updateActivity(){ const container = el('activityLog'); container.innerHTML=''; activity.slice(0,80).forEach(a=>{ const d=new Date(a.t); const div=document.createElement('div'); div.textContent=`[${d.toLocaleString()}] ${a.text}`; container.appendChild(div); }); }
+
+function updateUI(){ renderCategories(); renderTasks(window._filter||'all'); updateStats(); renderThemes(); updateActivity(); }
+
+/* ---------- filters & UI actions ---------- */
+function filterAll(){ window._filter='all'; window._filterCategory=null; renderTasks('all'); }
+function filterDone(){ window._filter='done'; renderTasks('done'); }
+function filterTodo(){ window._filter='todo'; renderTasks('todo'); }
+function filterByCategory(cat){ window._filter='category'; window._filterCategory=cat; renderTasks('category'); }
+
+function flashNewTask(id){ const elTask = document.getElementById('task-'+id); if(elTask){ elTask.classList.add('pop'); setTimeout(()=>elTask.classList.remove('pop'),400); }}
+function shake(input){ input.style.transition='transform .12s'; input.style.transform='translateX(6px)'; setTimeout(()=>{ input.style.transform='translateX(-6px)'; setTimeout(()=> input.style.transform='translateX(0)',120); },120); }
+
+function escapeHtml(str){ return String(str).replace(/[&"'<>]/g,function(a){return{'&':'&amp;','"':'&quot;',"'":'&#39;','<':'&lt;','>':'&gt;'}[a];}); }
+
+/* ---------- Themes ---------- */
+function renderThemes(){ document.querySelectorAll('.theme').forEach(elm=>{
+  elm.classList.toggle('active', elm.dataset.theme===settings.theme);
+});
+applyTheme(settings.theme);
+}
+function applyTheme(t){ settings.theme=t; document.body.classList.remove('theme-dark','theme-red','theme-green','theme-blue','theme-candy');
+  if(t==='dark') { document.body.style.background='linear-gradient(135deg,#0f1720,#111827)'; document.querySelector('.container').style.background='#0b1220'; document.body.classList.add('theme-dark'); }
+  else if(t==='red'){ document.body.style.background='linear-gradient(135deg,#fff5f5,#fee2e2)'; document.documentElement.style.setProperty('--accent','#e74c3c'); }
+  else if(t==='green'){ document.documentElement.style.setProperty('--accent','#27ae60'); document.body.style.background='linear-gradient(135deg,#ecfdf5,#f0fff4)'; }
+  else if(t==='blue'){ document.documentElement.style.setProperty('--accent','#2563eb'); document.body.style.background='linear-gradient(135deg,#eef2ff,#eff6ff)'; }
+  else if(t==='candy'){ document.documentElement.style.setProperty('--accent','#ff6bcb'); document.body.style.background='linear-gradient(135deg,#fff0f6,#fff7fb)'; }
+  else { document.documentElement.style.setProperty('--accent','#3498db'); document.body.style.background='linear-gradient(135deg,#dbe9f2,#f7f9fb)'; }
+  saveAll(); renderThemes(); }
+
+/* ---------- Backup & Import ---------- */
+function exportJSON(){ const blob = new Blob([JSON.stringify({tasks,categories,settings,activity},null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='todo-backup-'+new Date().toISOString().slice(0,19)+'.json'; a.click(); URL.revokeObjectURL(url); addActivity('تصدير نسخة احتياطية'); }
+function importJSONFile(){ const input=document.createElement('input'); input.type='file'; input.accept='.json,application/json'; input.onchange=e=>{ const f=e.target.files[0]; const reader=new FileReader(); reader.onload=ev=>{ try{ const data=JSON.parse(ev.target.result); tasks = data.tasks||[]; categories = data.categories||categories; settings = data.settings||settings; activity = data.activity||activity; addActivity('تم استيراد نسخة احتياطية'); saveAll(); }catch(er){ alert('فشل في قراءة الملف'); } }; reader.readAsText(f); }; input.click(); }
+
+/* ---------- Auto Backup ---------- */
+let autoBackupTimer=null;
+function setAutoBackup(on){ settings.autoBackup=on; el('autoBackupStatus').textContent = on? 'مفعل':'متوقف'; saveAll(); if(on){ if(autoBackupTimer) clearInterval(autoBackupTimer); autoBackupTimer = setInterval(()=>{ exportJSON(); }, 1000*60*15); } else { if(autoBackupTimer) clearInterval(autoBackupTimer); }}
+
+/* ---------- Password lock ---------- */
+async function setPassword(){ const p = prompt('أدخل كلمة المرور الجديدة (ستخزن بشكل مشفر محلياً):'); if(!p) return; const hash = await sha256(p); localStorage.setItem('todo_lock', hash); alert('تم تعيين كلمة مرور'); addActivity('تم تعيين قفل للتطبيق'); saveAll(); checkLock(); }
+async function sha256(msg){ const enc = new TextEncoder(); const data = enc.encode(msg); const hash = await crypto.subtle.digest('SHA-256', data); return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+function checkLock(){ const h = localStorage.getItem('todo_lock'); if(h){ el('lockOverlay').style.display='flex'; } else { el('lockOverlay').style.display='none'; } }
+async function unlock(){ const p = el('unlockPass').value||''; const h = await sha256(p); if(h===localStorage.getItem('todo_lock')){ el('lockOverlay').style.display='none'; el('unlockPass').value=''; addActivity('فتح التطبيق'); } else { alert('كلمة مرور خاطئة'); } }
+function clearLock(){ if(confirm('مسح كلمة المرور؟')){ localStorage.removeItem('todo_lock'); el('lockOverlay').style.display='none'; addActivity('مسح قفل التطبيق'); saveAll(); } }
+
+/* ---------- Activity log on actions ---------- */
+
+/* ---------- Charts ---------- */
+function initCharts(){ const pieCtx = el('pieChart').getContext('2d'); window._pie = new Chart(pieCtx, { type:'pie', data:{ labels:[], datasets:[{data:[],backgroundColor:['#3498db','#f39c12','#2ecc71','#9b59b6','#e74c3c','#2563eb']}]}, options:{plugins:{legend:{position:'bottom'}}}});
+  const barCtx = el('barChart').getContext('2d'); window._bar = new Chart(barCtx,{ type:'bar', data:{ labels:[], datasets:[{label:'المنجزات',data:[],backgroundColor:'#3498db'}]}, options:{scales:{y:{beginAtZero:true}}}});
+}
+
+/* ---------- Init ---------- */
+(function init(){
+  // load
+  tasks = JSON.parse(localStorage.getItem('todo_tasks')||'[]');
+  categories = JSON.parse(localStorage.getItem('todo_cats')||JSON.stringify(categories));
+  settings = JSON.parse(localStorage.getItem('todo_settings')||JSON.stringify(settings));
+  activity = JSON.parse(localStorage.getItem('todo_activity')||'[]');
+
+  // wire events
+  el('addTaskBtn').onclick = addTaskFromInput;
+  el('taskText').addEventListener('keypress', e=>{ if(e.key==='Enter') addTaskFromInput(); });
+  el('newCatBtn').onclick = ()=>{ const n=prompt('اسم الفئة:'); if(n){ categories.push(n); addActivity('أُضيفت فئة: '+n); saveAll(); }};
+  el('backupBtn').onclick = exportJSON;
+  el('importBtn').onclick = importJSONFile;
+  el('downloadBackup').onclick = ()=>{ exportJSON(); };
+  el('autoBackupBtn').onclick = ()=> setAutoBackup(!settings.autoBackup);
+  el('setPassBtn').onclick = ()=> setPassword();
+  el('unlockBtn').onclick = ()=> unlock();
+  el('logoutBtn').onclick = ()=> clearLock();
+  el('toggleSoundBtn').onclick = ()=>{ settings.sounds = !settings.sounds; el('toggleSoundBtn').classList.toggle('active', settings.sounds); saveAll(); };
+  el('gdriveBtn').onclick = ()=>{ alert('مزج Google Drive يتطلب OAuth ويتجاوز نطاق هذه النسخة المحلية. يمكنك طلب الإرشاد للربط بخطوات محددة أو ربط باستخدام خدمة جانبية.'); };
+
+  // theme clicks
+  document.querySelectorAll('.theme').forEach(t=> t.onclick = ()=> applyTheme(t.dataset.theme) );
+
+  // charts
+  initCharts();
+
+  // render first
+  updateUI();
+  setAutoBackup(settings.autoBackup);
+  checkLock();
+})();
+
+/* expose some helpers to window for inline onclick usage */
+window.toggleDone = toggleDone; window.editTask = editTask; window.deleteTask = deleteTask; window.filterAll = filterAll; window.filterDone = filterDone; window.filterTodo = filterTodo;
+
+</script>
+</body>
+</html>
